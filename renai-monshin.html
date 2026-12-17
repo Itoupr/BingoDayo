@@ -36,7 +36,37 @@ function switchMode(m){mode=m;$('textView').hidden=m!=='text';$('imageView').hid
 for(let p=0;p<4;p++){const b=button('');b.append(document.createTextNode(`第${p+1}検査`),document.createElement('small'));b.addEventListener('click',()=>switchPage(p));$('tabs').append(b)}
 $('name').value=state.name;$('name').addEventListener('input',e=>{state.name=e.target.value;persist();renderPreview()});$('textMode').onclick=()=>switchMode('text');$('imageMode').onclick=()=>switchMode('image');$('prev').onclick=()=>switchPage(page-1);$('next').onclick=()=>switchPage(page+1);$('reset').onclick=()=>{if(confirm('名前・全回答・コメントをリセットしますか？')){state=fresh();$('name').value='';persist();switchPage(0);$('status').textContent='リセットしました。'}};
 function wrap(ctx,s,max){const lines=[];let line='';for(const c of Array.from(s)){if(line&&ctx.measureText(line+c).width>max){lines.push(line);line=c}else line+=c}if(line)lines.push(line);return lines}
-function makePage(p){const c=document.createElement('canvas');c.width=900;c.height=1200;let ctx=c.getContext('2d');const entries=state.comments[p].map((s,i)=>[i,s.trim()]).filter(x=>x[1]);ctx.font='500 23px system-ui, sans-serif';const blocks=entries.map(([i,s])=>({i,lines:wrap(ctx,s,705)}));if(blocks.length)c.height+=90+blocks.reduce((sum,b)=>sum+Math.max(44,b.lines.length*30+18),0);ctx=c.getContext('2d');ctx.fillStyle='#f5edf3';ctx.fillRect(0,0,c.width,c.height);drawBase(ctx,p);if(blocks.length){ctx.fillStyle='#ef239e';ctx.fillRect(30,1220,840,42);ctx.fillStyle='white';ctx.font='bold 24px system-ui,sans-serif';ctx.textBaseline='middle';ctx.fillText('一言コメント',48,1241);let y=1283;for(const b of blocks){ctx.font='bold 23px system-ui,sans-serif';ctx.fillStyle='#c81480';ctx.fillText(`${p+1}-${String(b.i+1).padStart(2,'0')}`,48,y);ctx.fillStyle='#49323f';ctx.font='500 23px system-ui,sans-serif';b.lines.forEach((s,j)=>ctx.fillText(s,148,y+j*30));y+=Math.max(44,b.lines.length*30+18)}}return c}
+function makePage(p){
+  const c=document.createElement('canvas');c.width=900;c.height=1200;
+  let ctx=c.getContext('2d');
+  const font='500 23px system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif';
+  const entries=state.comments[p].map((s,i)=>[i,s.trim()]).filter(x=>x[1]);
+  const left=48, commentX=148, right=852, lineHeight=32;
+  ctx.font=font;
+  const blocks=entries.map(([i,s])=>({i,lines:wrap(ctx,s,right-commentX)}));
+  const rowHeight=b=>Math.max(44,b.lines.length*lineHeight+18);
+  if(blocks.length)c.height=1280+blocks.reduce((sum,b)=>sum+rowHeight(b),0)+20;
+  ctx=c.getContext('2d');ctx.fillStyle='#f5edf3';ctx.fillRect(0,0,c.width,c.height);
+  ctx.save();drawBase(ctx,p);ctx.restore();
+  if(blocks.length){
+    // Reset alignment after rendering the centered examination fields.
+    ctx.textAlign='left';ctx.textBaseline='middle';
+    ctx.fillStyle='#ef239e';ctx.fillRect(30,1220,840,42);
+    ctx.fillStyle='white';ctx.font='bold 24px system-ui,sans-serif';
+    ctx.fillText('一言コメント',left,1241);
+    let y=1280;
+    for(const b of blocks){
+      const h=rowHeight(b);
+      ctx.font='bold 23px system-ui,sans-serif';ctx.fillStyle='#c81480';
+      ctx.fillText(`${p+1}-${String(b.i+1).padStart(2,'0')}`,left,y+16);
+      ctx.fillStyle='#49323f';ctx.font=font;
+      b.lines.forEach((s,j)=>ctx.fillText(s,commentX,y+16+j*lineHeight));
+      ctx.strokeStyle='#e4ccd9';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(left,y+h-4);ctx.lineTo(right,y+h-4);ctx.stroke();
+      y+=h;
+    }
+  }
+  return c;
+}
 function makeImage(all){if(!ready)throw Error('画像を読み込んでいます');if(!all)return makePage(page);const cs=[0,1,2,3].map(makePage);const c=document.createElement('canvas');c.width=900;c.height=cs.reduce((a,b)=>a+b.height,0);const ctx=c.getContext('2d');let y=0;for(const x of cs){ctx.drawImage(x,0,y);y+=x.height}return c}
 function filename(all){return `renai-monshin-${all?'all':page+1}.png`}
 function pngBlob(c){const raw=atob(c.toDataURL('image/png').split(',')[1]);const data=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)data[i]=raw.charCodeAt(i);return new Blob([data],{type:'image/png'})}
